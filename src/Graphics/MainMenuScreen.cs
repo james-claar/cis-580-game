@@ -60,22 +60,16 @@ public class MainMenuScreen
     public void LoadContent(ContentManager content)
     {
         MenuButton newGameButton     = new(_resources, new Vector2(VirtualScreen.HorizontalCenter, 200+0*200), 600, 150, "New Game",     _resources.ArialFont, GameColors.ButtonTextColor, _resources.MenuButtonTexture, HorizontalAlignment.Center, Alignment.TrueCentered);
-        MenuButton continueButton    = new(_resources, new Vector2(VirtualScreen.HorizontalCenter, 200+1*200), 600, 150, "Continue",    _resources.ArialFont, GameColors.ButtonTextColor, _resources.MenuButtonTexture, HorizontalAlignment.Center, Alignment.TrueCentered);
-        MenuButton settingsButton = new(_resources, new Vector2(VirtualScreen.HorizontalCenter, 200+2*200), 600, 150, "Settings", _resources.ArialFont, GameColors.ButtonTextColor, _resources.MenuButtonTexture, HorizontalAlignment.Center, Alignment.TrueCentered);
-        MenuButton exitButton     = new(_resources, new Vector2(VirtualScreen.HorizontalCenter, 200+3*200), 600, 150, "Exit",     _resources.ArialFont, GameColors.ButtonTextColor, _resources.MenuButtonTexture, HorizontalAlignment.Center, Alignment.TrueCentered);
+        MenuButton exitButton     = new(_resources, new Vector2(VirtualScreen.HorizontalCenter, 200+1*200), 600, 150, "Exit",     _resources.ArialFont, GameColors.ButtonTextColor, _resources.MenuButtonTexture, HorizontalAlignment.Center, Alignment.TrueCentered);
 
         ClickableButtons.AddRange(
             newGameButton,
-            continueButton,
-            settingsButton,
             exitButton
         );
 
         foreach (MenuButton button in ClickableButtons) button.LoadContent(content);
 
         newGameButton.ClickEvent += HandlePlayButtonClick;
-        continueButton.ClickEvent += HandleContinueButtonClick;
-        // TODO: Add settings button handler
         exitButton.ClickEvent += HandleExitButtonClick;
 
         _resources.GameStateChangedEvent += HandleGameStateChanged;

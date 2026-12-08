@@ -1,10 +1,35 @@
 // Modified from CollisionExercise in CIS 580
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 
 namespace cis_580_game;
+
+public struct AABBEdge : IComparable
+{
+    public bool Leading;
+    public float Location;
+    public int BoxIndex;
+
+    public override bool Equals(object o) => o is AABBEdge other && Location == other.Location && other.Leading == Leading;
+    public int CompareTo(object o)
+    {
+        if (o is AABBEdge other)
+        {
+            if (Location < other.Location) return -1;
+            else if (Location == other.Location)
+            {
+                if (Leading == other.Leading) return 0;
+                return Leading ? -1 : 1;
+            }
+            return 1;
+        }
+        else return -1;
+    }
+    public override int GetHashCode() => Leading.GetHashCode() + Location.GetHashCode() + BoxIndex.GetHashCode();
+}
 
 public static class CollisionHelper
 {
@@ -160,4 +185,100 @@ public static class CollisionHelper
         throw new NotImplementedException();
     }
     public static bool Collides(Ray b, LineSegment s, float epsilon = 0f) => Collides(s, b, epsilon);
+
+    public static bool Collides(IShape shape1, IShape shape2)
+    {
+        switch(shape1)
+        {
+            case Circle c1:
+                switch(shape2)
+                {
+                    case Circle c2:
+                        return Collides(c1, c2);
+                    case RectangleF r2:
+                        return Collides(c1, r2);
+                    case Vector2AsShape v2:
+                        return Collides(c1, v2);
+                }
+                break;
+            case RectangleF r1:
+                switch(shape2)
+                {
+                    case Circle c2:
+                        return Collides(r1, c2);
+                    case RectangleF r2:
+                        return Collides(r1, r2);
+                    case Vector2AsShape v2:
+                        return Collides(r1, v2);
+                }
+                break;
+            case Vector2AsShape v1:
+                switch(shape2)
+                {
+                    case Circle c2:
+                        return Collides(v1, c2);
+                    case RectangleF r2:
+                        return Collides(v1, r2);
+                    case Vector2AsShape v2:
+                        return Collides(v1, v2);
+                }
+                break;
+        }
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Quickly checks a list of AABB's and returns a list of pairs of indices that need a more thorough check.
+    /// Used to narrow down the search space for large numbers of collisions. Any indices not returned will
+    /// definitely not collide. Results will not contain duplicate collisions, and are in no particular order.
+    /// </summary>
+    /// <returns>A list of pairs of indices, where the AABB's collided.</returns>
+    public static IEnumerable<(int, int)> FastAABBPreCheck(List<RectangleF> AABBs)
+    {
+        List<AABBEdge> verticalEdges = [];
+        List<AABBEdge> horizontalEdges = [];
+        for (int i = 0; i < AABBs.Count; i++)
+        {
+            verticalEdges.Add(new() {Leading = true, Location = AABBs[i].Left, BoxIndex = i});
+            verticalEdges.Add(new() {Leading = false, Location = AABBs[i].Right, BoxIndex = i});
+            horizontalEdges.Add(new() {Leading = true, Location = AABBs[i].Top, BoxIndex = i});
+            horizontalEdges.Add(new() {Leading = false, Location = AABBs[i].Bottom, BoxIndex = i});
+        }
+        verticalEdges.Sort();
+        horizontalEdges.Sort();
+
+        HashSet<(int, int)> potentialVerticalCollisions = [];
+        List<int> activeEdges = [];
+        for (int i = 0; i < verticalEdges.Count; i++)
+        {
+            if (verticalEdges[i].Leading) activeEdges.Add(i);
+
+            for (int j = 0; j < activeEdges.Count; j++)
+            {
+                int boxIndex1 = verticalEdges[i].BoxIndex;
+                int boxIndex2 = verticalEdges[activeEdges[j]].BoxIndex;
+                (int, int) potentialCollision = (Math.Min(boxIndex1, boxIndex2), Math.Max(boxIndex1, boxIndex2));
+                if (boxIndex1 != boxIndex2) potentialVerticalCollisions.Add(potentialCollision);
+            }
+
+            if (!verticalEdges[i].Leading) activeEdges.Remove(i);
+        }
+        activeEdges.Clear();
+        HashSet<(int, int)> result = [];
+        for (int i = 0; i < horizontalEdges.Count; i++)
+        {
+            if (horizontalEdges[i].Leading) activeEdges.Add(i);
+
+            for (int j = 0; j < activeEdges.Count; j++)
+            {
+                int boxIndex1 = horizontalEdges[i].BoxIndex;
+                int boxIndex2 = horizontalEdges[activeEdges[j]].BoxIndex;
+                (int, int) potentialCollision = (Math.Min(boxIndex1, boxIndex2), Math.Max(boxIndex1, boxIndex2));
+                if (boxIndex1 != boxIndex2 && potentialVerticalCollisions.Contains(potentialCollision)) result.Add(potentialCollision);
+            }
+
+            if (!horizontalEdges[i].Leading) activeEdges.Remove(i);
+        }
+        return result;
+    }
 }

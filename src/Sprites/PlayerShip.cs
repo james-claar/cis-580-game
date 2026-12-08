@@ -33,6 +33,8 @@ public class PlayerShip : Sprite
     /// </summary>
     public static readonly float TextureSizeMultiplier = 10f;
 
+    public override IShape Hitbox => new Circle(Position, 15f*TextureSizeMultiplier);
+
     public float EnginePower = 4000f;
     public float TurnPower = 5f;
     public float ReverseAccelMultiplier = 0.3f;
@@ -45,8 +47,6 @@ public class PlayerShip : Sprite
     private AnimatedTile _engineEffectsTile;
 
     private bool _currentMovementInput = false;
-
-    public new Team Team = Team.Player;
 
     public PlayerShip()
     {
@@ -64,8 +64,6 @@ public class PlayerShip : Sprite
     {
         base.Initialize(resources);
 
-        _canBeDamaged = true;
-
         // Register keybind actions
         _resources.Input.Keybinds[KeybindNames.GameplayFirePrimaryWeapon].StateChangedEvent   += HandleKeybind_GameplayFirePrimaryWeapon;
         _resources.Input.Keybinds[KeybindNames.GameplayFireSecondaryWeapon].StateChangedEvent += HandleKeybind_GameplayFireSecondaryWeapon;
@@ -76,8 +74,8 @@ public class PlayerShip : Sprite
 
         // Create tilemap animations
         _engineIndex = 0;
-        _weaponTile = new(_resources.MainShipWeaponTilemaps[0], [false], [_weaponAnimationLength]);
-        _engineEffectsTile = new(_resources.MainShipEngineEffectTilemaps[_engineIndex], [false, true], [_engineBurstAnimationLength, _engineIdleAnimationLength]);
+        _weaponTile = new(_resources, _resources.MainShipWeaponTilemaps[0], [false], [_weaponAnimationLength]);
+        _engineEffectsTile = new(_resources, _resources.MainShipEngineEffectTilemaps[_engineIndex], [false, true], [_engineBurstAnimationLength, _engineIdleAnimationLength]);
     }
 
     public void HandleKeybind_GameplayFirePrimaryWeapon(object sender, KeybindEventArgs e)
@@ -202,9 +200,15 @@ public class PlayerShip : Sprite
         else if (HealthPercentage <= 25f) _baseTile = _resources.MainShipBase[3];
         else                              _baseTile = _resources.MainShipBase[0];
 
-        _weaponTile.Draw(sb, gt, Position, Color.White, TextureAngleOffset + Position.AnglePointingAt(_resources.Input.GameWorldMousePosition), TextureSizeMultiplier, SpriteEffects.None, Layers.GameplayShips);
+        float secondsSinceLastDamaged = MathF.Max(0f, (float)(gt.TotalGameTime - LastDamagedTimestamp).TotalSeconds);
+        float flashLengthSeconds = 0.15f;
+        float whiteFlashOpacity = MathHelper.Clamp((flashLengthSeconds - secondsSinceLastDamaged)/flashLengthSeconds, 0f, 1f);
+
+        _weaponTile.Draw(sb, gt, Position, Color.White, TextureAngleOffset + Position.AnglePointingAt(_resources.Input.GameWorldMousePosition), TextureSizeMultiplier, SpriteEffects.None, Layers.GameplayShips, whiteFlashOpacity);
         _engineEffectsTile.Draw(sb, gt, Position, Color.White, Angle + TextureAngleOffset, TextureSizeMultiplier, SpriteEffects.None, Layers.GameplayShips);
         sb.Draw(_resources.MainShipEngines.Texture, Position, _resources.MainShipEngines[_engineIndex], Color.White, Angle + TextureAngleOffset, _resources.MainShipEngines.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
+        if (whiteFlashOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_resources.MainShipEngines.Texture), Position, _resources.MainShipEngines[_engineIndex], Color.White * whiteFlashOpacity, Angle + TextureAngleOffset, _resources.MainShipEngines.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
         sb.Draw(_resources.MainShipBase.Texture, Position, _baseTile, Color.White, Angle + TextureAngleOffset, _resources.MainShipBase.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
+        if (whiteFlashOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_resources.MainShipBase.Texture), Position, _baseTile, Color.White * whiteFlashOpacity, Angle + TextureAngleOffset, _resources.MainShipBase.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
     }
 }

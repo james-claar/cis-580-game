@@ -11,6 +11,30 @@ public static class Texture2DExtensions
 {
     extension(Texture2D source)
     {
+        /// <summary>
+        /// Copies this texture, and sets the copy's color data to white, without changing transparency.
+        /// </summary>
+        /// <returns>A copy of the source texture, with all pixels set to max brightness</returns>
+        public Texture2D GetWhiteCopy()
+        {
+            Texture2D whiteTexture = new(source.GraphicsDevice, source.Width, source.Height);
+            Color[] data = source.GetColorData();
+            for (int i = 0; i < data.Length; i++)
+            {
+                data[i].R = data[i].A;
+                data[i].G = data[i].A;
+                data[i].B = data[i].A;
+            }
+            whiteTexture.SetData(data);
+            return whiteTexture;
+        }
+
+        /// <summary>
+        /// Concatenates two textures horizontally.
+        /// </summary>
+        /// <param name="textures"></param>
+        /// <returns></returns>
+        /// <exception cref="ArgumentException"></exception>
         public static Texture2D HorizontalConcatenation(params Texture2D[] textures)
         {
             int numTextures = textures.Count();

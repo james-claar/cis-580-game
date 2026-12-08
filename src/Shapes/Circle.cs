@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace cis_580_game;
 
-public struct Circle
+public struct Circle : IShape
 {
     /// <summary>
     /// The center of the circle
@@ -54,6 +54,8 @@ public struct Circle
     }
 
     public RectangleF AABB => new(Center.X - Radius, Center.Y - Radius, Diameter, Diameter);
+
+    Vector2 IShape.Center => Center;
 
     /// <summary>
     /// Constructs a new circle

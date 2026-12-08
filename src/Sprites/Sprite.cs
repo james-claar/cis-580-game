@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace cis_580_game;
 
-public class Sprite : ISprite
+public abstract class Sprite : ISprite
 {
     protected Resources _resources;
 
@@ -14,6 +14,21 @@ public class Sprite : ISprite
     /// Whether this sprite has been initialized
     /// </summary>
     public bool IsInitialized => _isInitialized;
+
+    /// <summary>
+    /// Hitbox of this sprite
+    /// </summary>
+    public abstract IShape Hitbox {get;}
+
+    /// <summary>
+    /// The sprite's world border behavior
+    /// </summary>
+    public virtual WorldBorderBehavior WorldBorderBehavior {get; set;} = WorldBorderBehavior.ForceInside;
+
+    /// <summary>
+    /// Mass in kg
+    /// </summary>
+    public virtual float Mass {get; set;} = 1f;
 
     /// <summary>
     /// Position of this sprite
@@ -55,60 +70,58 @@ public class Sprite : ISprite
     /// </summary>
     public virtual float AngularDrag => 0.5f*(Math.Abs(AngularVelocity)*AngularVelocity) + 1f*AngularVelocity;
 
-    protected bool _canBeDamaged;
     /// <summary>
     /// Whether this sprite can take damage
     /// </summary>
-    public virtual bool CanBeDamaged {get => _canBeDamaged; set => _canBeDamaged = value;}
+    public virtual bool CanBeDamaged {get; set;} = false;
+
+    /// <summary>
+    /// Whether this sprite can be collided with
+    /// </summary>
+    public virtual bool AllowCollisions {get; set;} = true;
+
+    /// <summary>
+    /// Whether this sprite can be moved by external forces
+    /// </summary>
+    public virtual bool AllowExternalForces {get; set;} = true;
 
     /// <summary>
     /// Which team this sprite is aligned with
     /// </summary>
     public Team Team;
 
-    protected int _maxHealth = 100;
     /// <summary>
     /// Max health of this sprite
     /// </summary>
-    public int MaxHealth
-    {
-        get => _maxHealth;
-        set
-        {
-            int newValue = MathHelper.Max(1, value);
-            _health += MathHelper.Max(0, newValue - _maxHealth);
-            _maxHealth = newValue;
-        }
-    }
+    public virtual int MaxHealth {get; set;} = 100;
 
-    protected int _health = 100;
     /// <summary>
     /// Health of this sprite
     /// </summary>
-    public int Health
-    {
-        get => _health;
-        set
-        {
-            int nextHealth = MathHelper.Clamp(value, CanBeDamaged ? 0 : _health, _maxHealth);
-            bool died = nextHealth == 0 && !Dead;
-            _health = nextHealth;
-            if (died) DeathEvent.Invoke(this, EventArgs.Empty);
-        }
-    }
+    public virtual int Health {get; set;} = 100;
 
     /// <summary>
     /// Health percentage from 0-100
     /// </summary>
-    public float HealthPercentage => Math.Clamp(100f * (float)_health / (float)_maxHealth, 0f, 100f);
+    public float HealthPercentage => Math.Clamp(100f * (float)Health / (float)MaxHealth, 0f, 100f);
 
     /// <summary>
     /// Whether the health is zero
     /// </summary>
-    public bool Dead => Health == 0;
+    public bool Dead => Health <= 0;
 
     /// <summary>
-    /// Triggered when Health drops to 0
+    /// Last timestamp this sprite took damage
+    /// </summary>
+    public TimeSpan LastDamagedTimestamp = TimeSpan.Zero;
+
+    /// <summary>
+    /// Triggered when taking damage through the Damage() function
+    /// </summary>
+    public event EventHandler<EventArgs> DamagedEvent;
+
+    /// <summary>
+    /// Triggered when Health drops to 0 from taking damage
     /// </summary>
     public event EventHandler<EventArgs> DeathEvent;
 
@@ -120,6 +133,65 @@ public class Sprite : ISprite
     public Sprite(Resources resources)
     {
         Initialize(resources);
+    }
+
+    /// <summary>
+    /// Increase health to max.
+    /// </summary>
+    public virtual void Heal()
+    {
+        Health = MaxHealth;
+    }
+
+    /// <summary>
+    /// Increase health by amount.
+    /// </summary>
+    /// <param name="amount">Amount to increase health by.</param>
+    public virtual void Heal(int amount)
+    {
+        amount = MathHelper.Max(0, amount);
+        Health = MathHelper.Clamp(Health + amount, 1, MaxHealth);
+    }
+
+    /// <summary>
+    /// Drop health to 0 and trigger a death event
+    /// </summary>
+    public virtual void Kill()
+    {
+        Damage(Health, TimeSpan.Zero, ignoreInvincible: true);
+    }
+
+    /// <summary>
+    /// Decrease health by amount and invoke a damage event. If health drops to 0, invoke a death event.
+    /// </summary>
+    /// <param name="amount"></param>
+    /// <param name="timestamp"></param>
+    /// <param name="ignoreInvincible"></param>
+    public virtual void Damage(int amount, TimeSpan timestamp, bool ignoreInvincible = false)
+    {
+        if (Dead) return;
+        if (!CanBeDamaged && !ignoreInvincible) return;
+        LastDamagedTimestamp = timestamp;
+
+        amount = MathHelper.Max(0, amount);
+        Health = MathHelper.Clamp(Health - amount, 0, MaxHealth);
+
+        DamagedEvent?.Invoke(this, EventArgs.Empty);
+        if (Dead) DeathEvent?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Sets max health to a value. Without <paramref name="fullHeal"/>, increases/drops Health by the change in MaxHealth. Doesn't allow health to drop below 0.
+    /// </summary>
+    /// <param name="amount">Amount to set max health to</param>
+    /// <param name="fullHeal">Fully heal after setting</param>
+    public virtual void SetMaxHealth(int amount, bool fullHeal = false)
+    {
+        amount = MathHelper.Max(1, amount);
+        int change = amount - MaxHealth;
+        MaxHealth = MathHelper.Max(1, amount);
+        Health = MathHelper.Clamp(Health + change, 1, MaxHealth);
+        if (fullHeal) Heal();
     }
 
     /// <summary>
@@ -206,6 +278,7 @@ public class Sprite : ISprite
     public virtual void Update(GameTime gt)
     {
         if (!_isInitialized) return;
+
         float dt = (float)gt.ElapsedGameTime.TotalSeconds;
         Position += Velocity * dt;
         Velocity += (Acceleration - Drag) * dt;

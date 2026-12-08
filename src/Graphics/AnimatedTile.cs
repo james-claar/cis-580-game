@@ -9,6 +9,8 @@ namespace cis_580_game;
 
 public class AnimatedTile
 {
+    private Resources _resources;
+
     private Tilemap _tilemap;
 
     /// <summary>
@@ -52,8 +54,9 @@ public class AnimatedTile
     /// </summary>
     /// <param name="texture">The tilemap texture to use</param>
     /// <param name="tile">The tile size</param>
-    public AnimatedTile(Tilemap tilemap, IEnumerable<bool> animationRepeating, IEnumerable<TimeSpan> animationLengths)
+    public AnimatedTile(Resources resources, Tilemap tilemap, IEnumerable<bool> animationRepeating, IEnumerable<TimeSpan> animationLengths)
     {
+        _resources = resources;
         _tilemap = tilemap;
         _animationRepeating = animationRepeating.ToList();
         _animationLengths = animationLengths.ToList();
@@ -123,17 +126,19 @@ public class AnimatedTile
         for (int i = 0; i < _animationStartTimestamps.Count; i++) Stop(i);
     }
 
-    public void Draw(SpriteBatch sb, GameTime gt, RectangleF destinationRectangle, Color color, float rotation, SpriteEffects effects, float layerDepth)
+    public void Draw(SpriteBatch sb, GameTime gt, RectangleF destinationRectangle, Color color, float rotation, SpriteEffects effects, float layerDepth, float whiteOverlayOpacity = 0f)
     {
         Rectangle? source = GetCurrentTile(gt);
         if (source is null) return;
         sb.Draw(_tilemap.Texture, destinationRectangle, source, color, rotation, _tilemap.TileOrigin, effects, layerDepth);
+        if (whiteOverlayOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_tilemap.Texture), destinationRectangle, source, Color.White * MathF.Min(whiteOverlayOpacity, 1f), rotation, _tilemap.TileOrigin, effects, layerDepth);
     }
 
-    public void Draw(SpriteBatch sb, GameTime gt, Vector2 position, Color color, float rotation, float scale, SpriteEffects effects, float layerDepth)
+    public void Draw(SpriteBatch sb, GameTime gt, Vector2 position, Color color, float rotation, float scale, SpriteEffects effects, float layerDepth, float whiteOverlayOpacity = 0f)
     {
         Rectangle? source = GetCurrentTile(gt);
         if (source is null) return;
         sb.Draw(_tilemap.Texture, position, source, color, rotation, _tilemap.TileOrigin, scale, effects, layerDepth);
+        if (whiteOverlayOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_tilemap.Texture), position, source, Color.White * MathF.Min(whiteOverlayOpacity, 1f), rotation, _tilemap.TileOrigin, scale, effects, layerDepth);
     }
 }

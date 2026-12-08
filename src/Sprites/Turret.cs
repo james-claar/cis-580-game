@@ -8,27 +8,25 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace cis_580_game;
 
-public class Turret : Sprite
+public class Turret : Wall
 {
-    Tilemap BaseTilemap;
-
     AnimatedTile GunTile;
-
     TimeSpan BulletAnimationLength = new(0,0,0,0,500);
 
     TimeSpan ShootCooldown = new(0,0,0,0,1000);
 
-    TimeSpan LastFiredTimestamp = TimeSpan.MinValue;
-
+    TimeSpan LastFiredTimestamp;
     float DefaultScale = 5f;
 
-    float RotationSpeed = 0.5f * MathHelper.TwoPi;
+    float RotationSpeed => (float)GunUpgradeLevel * 0.5f * MathHelper.TwoPi;
 
-    public float BulletSpeed = 2000f;
+    public float BulletSpeed = 2500f;
 
-    float BulletRange = 3000f;
+    float BulletRange = 5000f;
 
-    float DetectionRange = 6000f;
+    float DetectionRange = 10000f;
+
+    public int GunUpgradeLevel = 1;
 
     /// <summary>
     /// If true, uses target lead calculation for much better aim
@@ -48,9 +46,11 @@ public class Turret : Sprite
     {
         base.Initialize(resources);
 
-        BaseTilemap = Team == Team.Enemy ? _resources.EnemyWallsTilemap : _resources.PlayerWallsTilemap;
-        Tilemap gunTilemap = Team == Team.Enemy ? _resources.EnemyGunTurretTilemaps[0] : _resources.PlayerGunTurretTilemaps[0];
-        GunTile = new(gunTilemap, [false], [BulletAnimationLength]);
+        int tilemapIndex = MathHelper.Clamp(GunUpgradeLevel - 1, 0, 3);
+        Tilemap gunTilemap = Team == Team.Enemy ? _resources.EnemyGunTurretTilemaps[tilemapIndex] : _resources.PlayerGunTurretTilemaps[tilemapIndex];
+        GunTile = new(_resources, gunTilemap, [false], [BulletAnimationLength]);
+        IsTower = true;
+        AimBot = GunUpgradeLevel > 2;
     }
 
     public override void Update(GameTime gt)
@@ -67,9 +67,8 @@ public class Turret : Sprite
         Vector2 targetLeadPosition = Vector2.Zero;
         foreach(ISprite sprite in _resources.SpritePool.AllSprites)
         {
-            if (sprite is Projectile) continue;
+            if (!sprite.CanBeDamaged || sprite.Team == Team) continue;
             if (ReferenceEquals(this, sprite)) continue;
-            // TODO: check team
 
             float newDistanceSquared = Vector2.DistanceSquared(Position, sprite.Position);
 
@@ -129,6 +128,12 @@ public class Turret : Sprite
     public override void Draw(GameTime gt, SpriteBatch sb)
     {
         if (!_isInitialized) return;
-        GunTile.Draw(sb, gt, Position, Color.White, Angle + TextureAngleOffset, DefaultScale, SpriteEffects.None, Layers.GameplayStructures);
+
+        float secondsSinceLastDamaged = MathF.Max(0f, (float)(gt.TotalGameTime - LastDamagedTimestamp).TotalSeconds);
+        float flashLengthSeconds = 0.15f;
+        float whiteFlashOpacity = MathHelper.Clamp((flashLengthSeconds - secondsSinceLastDamaged)/flashLengthSeconds, 0f, 1f);
+
+        base.Draw(gt, sb);
+        GunTile.Draw(sb, gt, Position, Color.White, Angle + TextureAngleOffset, DefaultScale, SpriteEffects.None, Layers.GameplayStructures, whiteFlashOpacity);
     }
 }

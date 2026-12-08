@@ -13,7 +13,7 @@ namespace cis_580_game;
 //     Describes a 2D-rectangle.
 [DataContract]
 [DebuggerDisplay("{DebugDisplayString,nq}")]
-public struct RectangleF : IEquatable<RectangleF>
+public struct RectangleF : IEquatable<RectangleF>, IShape
 {
     private static RectangleF emptyRectangle = new();
 

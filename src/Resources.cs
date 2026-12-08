@@ -5,6 +5,8 @@ using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Media;
+using System.Runtime.CompilerServices;
+
 
 namespace cis_580_game;
 
@@ -77,6 +79,8 @@ public class Resources
     private GameState _nextGameState = GameState.Loading;
 
     public SpritePool SpritePool;
+
+    public TileableStructureManager TileableStructureManager;
 
     /// <summary>
     /// The game's current state
@@ -165,12 +169,31 @@ public class Resources
 
     public PlayerShip PlayerShip;
 
+    // Misc settings
+    public float WorldBorderRadius = 100000f;
+    public float WorldBorderRadiusSquared => WorldBorderRadius * WorldBorderRadius;
 
 
     public Resources(MainGame game)
     {
         Game = game;
         Input = new(this);
+    }
+
+    // See https://stackoverflow.com/a/8946825 for cache details
+    private Dictionary<Texture2D, Texture2D> _whiteTextureCache = [];
+    /// <summary>
+    /// Gets a white texture with the same transparency data as the original.
+    /// </summary>
+    /// <param name="source"></param>
+    /// <returns></returns>
+    public Texture2D GetWhiteTexture(Texture2D source)
+    {
+        bool cacheHit = _whiteTextureCache.TryGetValue(source, out Texture2D result);
+        if (cacheHit) return result;
+        result = source.GetWhiteCopy();
+        _whiteTextureCache.Add(source, result);
+        return result;
     }
 
     /// <summary>
@@ -304,27 +327,79 @@ public class Resources
 
 
         // Sprites
-        PlayerShip = new(this);
+        PlayerShip = new(this)
+        {
+            Team = Team.Player,
+            CanBeDamaged = true
+        };
 
         SpritePool = new(this);
+        TileableStructureManager = new(this);
 
-        Turret testTurret1 = new()
-        {
-            Position = new Vector2(3000f, 3000f),
-            Team = Team.Enemy,
-            BulletSpeed = 4000f
-        };
-        testTurret1.Initialize(this);
-        SpritePool.Add(testTurret1);
+        // Turret testTurret1 = new()
+        // {
+        //     Position = new Vector2(3000f, 3000f),
+        //     Team = Team.Enemy,
+        //     BulletSpeed = 4000f,
+        //     CanBeDamaged = true
+        // };
+        // testTurret1.Initialize(this);
+        // SpritePool.Add(testTurret1);
 
-        Turret testTurret2 = new()
+        // Turret testTurret2 = new()
+        // {
+        //     Position = new Vector2(3000f, -3000f),
+        //     Team = Team.Player,
+        //     AimBot = true,
+        //     CanBeDamaged = true
+        // };
+        // testTurret2.Initialize(this);
+        // SpritePool.Add(testTurret2);
+
+        // Structures
+        List<Wall> walls = [];
+        foreach ((int, int) index in new (int, int)[] {(5,5),(4,5),(6,5),(5,4),(5,6),(1,1),(1,2),(2,2),(2,1),(10,1),(10,2),(10,3)})
         {
-            Position = new Vector2(3000f, -3000f),
-            Team = Team.Player,
-            AimBot = true
-        };
-        testTurret2.Initialize(this);
-        SpritePool.Add(testTurret2);
+            walls.Add(new()
+            {
+                WorldTileIndex = index,
+                CanBeDamaged = true,
+                Team = Team.Enemy,
+                MaxHealth = 30
+            });
+        }
+        foreach (Wall wall in walls)
+        {
+            wall.Initialize(this);
+            TileableStructureManager.Add(wall);
+        }
+
+        List<Turret> turrets = [];
+        foreach ((int, int) index in new (int, int)[] {(10,0),(10,4)})
+        {
+            turrets.Add(new()
+            {
+                WorldTileIndex = (index.Item1, index.Item2),
+                CanBeDamaged = true,
+                Team = Team.Enemy,
+                GunUpgradeLevel = 1
+            });
+        }
+        foreach ((int, int) index in new (int, int)[] {(30,5),(27,5),(33,5),(30,2),(30,8)})
+        {
+            turrets.Add(new()
+            {
+                WorldTileIndex = (index.Item1, index.Item2),
+                CanBeDamaged = true,
+                Team = Team.Enemy,
+                GunUpgradeLevel = 4
+            });
+        }
+        foreach (Turret turret in turrets)
+        {
+            turret.Initialize(this);
+            TileableStructureManager.Add(turret);
+        }
 
         // Finalize
 

@@ -89,7 +89,7 @@ public class MainGame : Game
 
 
         // Gameplay layer
-        _resources.GameplayRenderer.Begin(SpriteSortMode.Deferred, samplerState: SamplerState.PointClamp, transformMatrix: _resources.Camera.TransformationMatrix, rasterizerState: RasterizerState.CullClockwise);
+        _resources.GameplayRenderer.Begin(SpriteSortMode.Deferred, samplerState: SamplerState.PointClamp, transformMatrix: _resources.Camera.TransformationMatrix, rasterizerState: RasterizerState.CullClockwise, blendState: BlendState.AlphaBlend);
 
         if (_resources.CurrentGameState == GameState.Playing)
         {
@@ -97,7 +97,7 @@ public class MainGame : Game
             _resources.GameplayRenderer.DrawFilledRectangle(new Rectangle(-10,-5,60,10), Color.Red, Layers.ForcedFront);
             _resources.GameplayRenderer.DrawFilledRectangle(new Rectangle(-5,-10,10,60), Color.White, Layers.ForcedFront);
             int spacing = 200;
-            int count = 50;
+            int count = 100;
             int radius = 3;
             for (int i = -count; i < count; i++)
             {
@@ -112,6 +112,12 @@ public class MainGame : Game
             _resources.GameplayRenderer.DrawFilledRectangle(mouseCursor, Color.Yellow, _resources.Camera.Angle, Vector2.Zero, Layers.ForcedFront);
 
             _resources.SpritePool.Draw(gameTime, _resources.GameplayRenderer);
+
+            // Debug: Render hitboxes
+            if (_resources.Input.CurrentPressedButtons.Contains(Keys.H)) foreach (ISprite sprite in _resources.SpritePool.AllSprites)
+            {
+                _resources.GameplayRenderer.DrawFilledRectangle(sprite.Hitbox.AABB, Color.Yellow, 0f, Vector2.Zero, Layers.ForcedFront);
+            }
         }
 
         _resources.GameplayRenderer.End();
@@ -127,7 +133,6 @@ public class MainGame : Game
             _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "WASD/Arrows to move", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 0f, 1000f, 100f), Alignment.Default, 0f);
             _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Scroll Wheel to zoom", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 100f, 1000f, 100f), Alignment.Default, 0f);
             _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Left click to shoot", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 200f, 1000f, 100f), Alignment.Default, 0f);
-            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Right click to shoot 3D", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 300f, 1000f, 100f), Alignment.Default, 0f);
         }
 
         _resources.GuiRenderer.End();

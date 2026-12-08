@@ -14,10 +14,16 @@ public class SpritePool
     private Resources _resources;
 
     [JsonProperty]
-    List<Projectile> ProjectilePool = [];
+    public List<Projectile> ProjectilePool = [];
 
     [JsonProperty]
-    List<Turret> TurretPool = [];
+    public List<ISprite> NonProjectilePool = [];
+
+    [JsonIgnore]
+    protected List<ISprite> SpritesPendingRemoval = [];
+
+    [JsonIgnore]
+    protected IEnumerable<ISprite> _playerIfExists => _resources is not null && _resources.PlayerShip is not null ? [_resources.PlayerShip] : Array.Empty<ISprite>();
 
     /// <summary>
     /// An enumerator for every sprite
@@ -25,9 +31,28 @@ public class SpritePool
     [JsonIgnore]
     public IEnumerable<ISprite> AllSprites =>
     [
-        .._resources is not null && _resources.PlayerShip is not null ? [_resources.PlayerShip] : Array.Empty<ISprite>(),
+        ..AllSpritesNonPlayer,
+        .._playerIfExists
+    ];
+
+    /// <summary>
+    /// An enumerator for every sprite that isn't the player
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<ISprite> AllSpritesNonPlayer =>
+    [
         ..ProjectilePool,
-        ..TurretPool
+        ..NonProjectilePool
+    ];
+
+    /// <summary>
+    /// All sprites that aren't projectiles
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<ISprite> AllSpritesNonProjectile =>
+    [
+        ..NonProjectilePool,
+        .._playerIfExists
     ];
 
     public SpritePool(Resources resources)
@@ -43,19 +68,132 @@ public class SpritePool
         foreach (ISprite sprite in AllSprites) sprite.Initialize(resources);
     }
 
-    public void Add(params Projectile[] sprites) => ProjectilePool.AddRange(sprites);
-    public void Remove(params Projectile[] sprites) {foreach (Projectile sprite in sprites) ProjectilePool.Remove(sprite);}
-    public void Add(params Turret[] sprites) => TurretPool.AddRange(sprites);
-    public void Remove(params Turret[] sprites) {foreach (Turret sprite in sprites) TurretPool.Remove(sprite);}
+    public void Add(params ISprite[] sprites)
+    {
+        foreach (ISprite sprite in sprites)
+        {
+            sprite.DeathEvent += HandleEvent_SpriteDeath;
+            switch(sprite)
+            {
+                case Projectile p:
+                    ProjectilePool.Add(p);
+                    break;
+                case PlayerShip p:
+                    // PlayerShip is special, auto-added by this class
+                    break;
+                default:
+                    NonProjectilePool.Add(sprite);
+                    break;
+            }
+        }
+    }
+
+    public void QueueRemove(params ISprite[] sprites)
+    {
+        SpritesPendingRemoval.AddRange(sprites);
+    }
+
+    public void RemoveQueued()
+    {
+        foreach (ISprite sprite in SpritesPendingRemoval) Remove(sprite);
+        SpritesPendingRemoval.Clear();
+    }
+
+    protected void Remove(params ISprite[] sprites)
+    {
+        foreach (ISprite sprite in sprites)
+        {
+            switch(sprite)
+            {
+                case Projectile p:
+                    ProjectilePool.Remove(p);
+                    break;
+                case PlayerShip p:
+                    // PlayerShip is special, auto-added by this class
+                    break;
+                default:
+                    NonProjectilePool.Remove(sprite);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks all sprites for collisions. Currently only handles collisions between projectiles and non-projectiles.
+    /// </summary>
+    /// <param name="gt"></param>
+    public void HandleAllCollisions(GameTime gt)
+    {
+        TimeSpan timestamp = gt.TotalGameTime;
+        List<ISprite> AllSpritesList = [..AllSprites];
+        HashSet<int> destroyedProjectileIndices = [];
+        foreach ((int, int) possibleCollision in CollisionHelper.FastAABBPreCheck([..AllSpritesList.Select(s => s.Hitbox.AABB)]))
+        {
+            // if (destroyedProjectileIndices.Contains(possibleCollision.Item1) || destroyedProjectileIndices.Contains(possibleCollision.Item2)) return;
+
+            ISprite sprite1 = AllSpritesList[possibleCollision.Item1];
+            ISprite sprite2 = AllSpritesList[possibleCollision.Item2];
+            if (sprite1.Team == sprite2.Team) continue;
+            bool p1 = sprite1 is Projectile;
+            bool p2 = sprite2 is Projectile;
+            if (p1 == p2) continue;
+
+            Projectile p = p1 ? (Projectile)sprite1 : (Projectile)sprite2;
+            ISprite other = p1 ? sprite2 : sprite1;
+
+            destroyedProjectileIndices.Add(p1 ? possibleCollision.Item1 : possibleCollision.Item2);
+
+            if (CollisionHelper.Collides(p.Hitbox, other.Hitbox))
+            {
+                other.Damage(p.ProjectileDamage, timestamp);
+                Remove(p);
+                RemoveQueued();
+            }
+        }
+    }
 
     public void Update(GameTime gt)
     {
-        foreach (ISprite sprite in AllSprites) sprite.Update(gt);
+        foreach (ISprite sprite in AllSprites)
+        {
+            if (sprite.Position.LengthSquared() >= _resources.WorldBorderRadiusSquared)
+            {
+                bool processSprite = true;
+                switch(sprite.WorldBorderBehavior)
+                {
+                    case WorldBorderBehavior.Delete:
+                        QueueRemove(sprite);
+                        processSprite = false;
+                        break;
+                    case WorldBorderBehavior.ForceInside:
+                        // Project sprite position onto world border and point velocity towards origin
+                        sprite.Position = Vector2.FromPolar(_resources.WorldBorderRadius, sprite.Position.Angle);
+                        sprite.Velocity = Vector2.FromPolar(sprite.Velocity.Length(), (-sprite.Position).Angle);
+                        break;
+                }
+                if (!processSprite) continue;
+            }
+            sprite.Update(gt);
+        }
+
+        RemoveQueued();
+
+        HandleAllCollisions(gt);
+
+        RemoveQueued();
     }
 
     public void Draw(GameTime gt, SpriteBatch sb)
     {
         foreach (ISprite sprite in AllSprites) sprite.Draw(gt, sb);
+    }
+
+    public void HandleEvent_SpriteDeath(object sender, EventArgs e)
+    {
+        if (sender is ISprite sprite)
+        {
+            QueueRemove(sprite);
+        }
     }
 }
 

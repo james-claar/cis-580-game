@@ -22,7 +22,7 @@ public class Camera
 
     public float Angle => _angle;
 
-    private float _zoom = 0.5f;
+    private float _zoom = 0.3f;
 
     /// <summary>
     /// Camera zoom. At zoom == 1f, width on screen in px = zoom*(object width in world space units).
@@ -33,6 +33,16 @@ public class Camera
     /// Multiplier to apply to zoom when zooming in and out
     /// </summary>
     public static readonly float ZoomChangeMultiplier = 1.5f;
+
+    /// <summary>
+    /// Min value of zoom
+    /// </summary>
+    public static readonly float MinZoom = 0.2f;
+
+    /// <summary>
+    /// Min value of zoom
+    /// </summary>
+    public static readonly float MaxZoom = 2f;
 
     private Matrix _transformationMatrix;
 
@@ -173,7 +183,7 @@ public class Camera
     {
         if (_resources.CurrentGameState != GameState.Playing) return;
 
-        _zoom *= ZoomChangeMultiplier;
+        _zoom = MathHelper.Clamp(_zoom * ZoomChangeMultiplier, MinZoom, MaxZoom);
     }
 
     /// <summary>
@@ -185,6 +195,6 @@ public class Camera
     {
         if (_resources.CurrentGameState != GameState.Playing) return;
 
-        _zoom /= ZoomChangeMultiplier;
+        _zoom = MathHelper.Clamp(_zoom / ZoomChangeMultiplier, MinZoom, MaxZoom);
     }
 }
