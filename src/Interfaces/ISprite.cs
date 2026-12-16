@@ -206,4 +206,11 @@ public interface ISprite
     /// <param name="gt">The GameTime</param>
     /// <param name="sb">The SpriteBatch to draw using</param>
     public void Draw(GameTime gt, SpriteBatch sb);
+
+    /// <summary>
+    /// Draws this sprite's health bar
+    /// </summary>
+    /// <param name="gt">The GameTime</param>
+    /// <param name="sb">The SpriteBatch to draw using</param>
+    public void DrawHealthBar(GameTime gt, SpriteBatch sb);
 }

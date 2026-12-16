@@ -18,7 +18,7 @@ public class Projectile : Sprite
 
     bool FirstDrawn = false;
 
-    protected Circle _hitbox = new(Vector2.Zero, 5f*DefaultScale);
+    protected Circle _hitbox = new(Vector2.NaN, 5f*DefaultScale);
 
     public override IShape Hitbox => _hitbox;
 

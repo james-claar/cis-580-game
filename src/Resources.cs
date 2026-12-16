@@ -15,7 +15,8 @@ public enum GameState
     TitleScreen,
     Playing,
     Paused,
-    Loading
+    Loading,
+    Win
 }
 
 public class GameStateChangedEventArgs
@@ -82,6 +83,8 @@ public class Resources
 
     public TileableStructureManager TileableStructureManager;
 
+    public StructureGenerator StructureGenerator;
+
     /// <summary>
     /// The game's current state
     /// </summary>
@@ -123,6 +126,10 @@ public class Resources
     public SpriteFont ArialFont {get; private set;}
 
 
+    // Particle Systems
+    public ExplosionParticleSystem Explosions {get; private set;}
+
+
     // Textures
     public Texture2D BlankTexture {get; private set;}
 
@@ -144,6 +151,12 @@ public class Resources
     public List<Tilemap> PlayerLaserTurretTilemaps {get; private set;} = [];
     public List<Tilemap> EnemyGunTurretTilemaps {get; private set;} = [];
     public List<Tilemap> EnemyLaserTurretTilemaps {get; private set;} = [];
+    public List<Tilemap> EnemyAimbotGunTurretTilemaps {get; private set;} = [];
+    public List<Tilemap> EnemyAimbotLaserTurretTilemaps {get; private set;} = [];
+
+    public Tilemap ArrowTilemap {get; private set;}
+
+    public Texture2D GearTile;
 
     // Music
 
@@ -170,7 +183,7 @@ public class Resources
     public PlayerShip PlayerShip;
 
     // Misc settings
-    public float WorldBorderRadius = 100000f;
+    public float WorldBorderRadius = 35000f;
     public float WorldBorderRadiusSquared => WorldBorderRadius * WorldBorderRadius;
 
 
@@ -212,6 +225,10 @@ public class Resources
         BlankTexture = BaseRenderer.BlankTexture;
         MenuButtonTexture = content.Load<Texture2D>("Complete_UI_Essential_Pack_Free/01_Flat_Theme/Sprites/UI_Flat_Bar07a");
         AsteroidTilemapTexture = content.Load<Texture2D>("Pixel_Art_Package_Asteroids/PixelStarshipsPackage_Asteroids_01");
+
+        // Setup particle systems
+        Explosions = new ExplosionParticleSystem(this, 20);
+        Explosions.LoadContent(content);
 
         // Main ship spritesheets
         Tilemap currentTilemap;
@@ -291,6 +308,7 @@ public class Resources
         // Structure Spritesheets
         PlayerWallsTilemap = new(content.Load<Texture2D>("ground_shaker_asset/Blue/Towers/towers_walls_blank"), 128, 128, null, (0, 0));
         EnemyWallsTilemap = new(content.Load<Texture2D>("ground_shaker_asset/Red/Towers/towers_walls_blank"), 128, 128, null, (0, 0));
+        GearTile = content.Load<Texture2D>("Cog Wheels - Gears/Sprites/Silver Gear Wheels/Gear 1 - Silver_00");
 
         for (int i = 0; i < 4; i++)
         {
@@ -309,7 +327,19 @@ public class Resources
             currentTilemap = new(content.Load<Texture2D>($"ground_shaker_asset/Red/Weapons/turret_02_mk{i + 1}"), 128, 128, null, (0, 0));
             currentTilemap.AddAnimation((1, 0), 10);
             EnemyLaserTurretTilemaps.Add(currentTilemap);
+
+            currentTilemap = new(content.Load<Texture2D>($"ground_shaker_asset/Camo/Weapons/turret_01_mk{i + 1}"), 128, 128, null, (0, 0));
+            currentTilemap.AddAnimation((1, 0), 7);
+            EnemyAimbotGunTurretTilemaps.Add(currentTilemap);
+
+            currentTilemap = new(content.Load<Texture2D>($"ground_shaker_asset/Camo/Weapons/turret_02_mk{i + 1}"), 128, 128, null, (0, 0));
+            currentTilemap.AddAnimation((1, 0), 10);
+            EnemyAimbotLaserTurretTilemaps.Add(currentTilemap);
         }
+
+        // Arrow Tilemap
+        ArrowTilemap = new(content.Load<Texture2D>("Arrow/Arrow"), 175, 98, null, (0, 0));
+        ArrowTilemap.AddAnimation((1, 0), 58);
 
         // Music
 
@@ -329,79 +359,14 @@ public class Resources
         // Sprites
         PlayerShip = new(this)
         {
+            Position = Vector2.Zero,
             Team = Team.Player,
             CanBeDamaged = true
         };
+        PlayerShip.Heal();
 
         SpritePool = new(this);
         TileableStructureManager = new(this);
-
-        // Turret testTurret1 = new()
-        // {
-        //     Position = new Vector2(3000f, 3000f),
-        //     Team = Team.Enemy,
-        //     BulletSpeed = 4000f,
-        //     CanBeDamaged = true
-        // };
-        // testTurret1.Initialize(this);
-        // SpritePool.Add(testTurret1);
-
-        // Turret testTurret2 = new()
-        // {
-        //     Position = new Vector2(3000f, -3000f),
-        //     Team = Team.Player,
-        //     AimBot = true,
-        //     CanBeDamaged = true
-        // };
-        // testTurret2.Initialize(this);
-        // SpritePool.Add(testTurret2);
-
-        // Structures
-        List<Wall> walls = [];
-        foreach ((int, int) index in new (int, int)[] {(5,5),(4,5),(6,5),(5,4),(5,6),(1,1),(1,2),(2,2),(2,1),(10,1),(10,2),(10,3)})
-        {
-            walls.Add(new()
-            {
-                WorldTileIndex = index,
-                CanBeDamaged = true,
-                Team = Team.Enemy,
-                MaxHealth = 30
-            });
-        }
-        foreach (Wall wall in walls)
-        {
-            wall.Initialize(this);
-            TileableStructureManager.Add(wall);
-        }
-
-        List<Turret> turrets = [];
-        foreach ((int, int) index in new (int, int)[] {(10,0),(10,4)})
-        {
-            turrets.Add(new()
-            {
-                WorldTileIndex = (index.Item1, index.Item2),
-                CanBeDamaged = true,
-                Team = Team.Enemy,
-                GunUpgradeLevel = 1
-            });
-        }
-        foreach ((int, int) index in new (int, int)[] {(30,5),(27,5),(33,5),(30,2),(30,8)})
-        {
-            turrets.Add(new()
-            {
-                WorldTileIndex = (index.Item1, index.Item2),
-                CanBeDamaged = true,
-                Team = Team.Enemy,
-                GunUpgradeLevel = 4
-            });
-        }
-        foreach (Turret turret in turrets)
-        {
-            turret.Initialize(this);
-            TileableStructureManager.Add(turret);
-        }
-
-        // Finalize
 
         _isLoaded = true;
         CurrentGameState = GameState.TitleScreen;
@@ -433,12 +398,28 @@ public class Resources
         if (CurrentGameState == GameState.Playing)
         {
             SpritePool.Update(gt);
-            if (gt.TotalGameTime > LastAutoSaveTimestamp + AutoSaveInterval)
-            {
-                LastAutoSaveTimestamp = gt.TotalGameTime;
-                SaveGame(isAutosave: true);
-            }
         }
+
+        Explosions.Update(gt);
+    }
+
+    public void ResetGame()
+    {
+        SpritePool.Clear();
+        TileableStructureManager.Clear();
+
+        PlayerShip.Position = Vector2.Zero;
+        PlayerShip.Velocity = Vector2.Zero;
+        PlayerShip.Angle = 0f;
+        PlayerShip.AngularVelocity = 0f;
+        PlayerShip.SetMaxHealth(150, true);
+        PlayerShip.CanBeDamaged = true;
+
+        // Structures
+        StructureGenerator = new(this);
+        StructureGenerator.GenerateEnemies();
+
+        CurrentGameState = GameState.Playing;
     }
 
     public void SaveGame(bool isAutosave = false)
@@ -466,11 +447,11 @@ public class Resources
 
     public void HandleKeybind_SaveGame(object sender, KeybindEventArgs e)
     {
-        SaveGame();
+        // SaveGame();
     }
 
     public void HandleKeybind_LoadGame(object sender, KeybindEventArgs e)
     {
-        LoadGame();
+        // LoadGame();
     }
 }

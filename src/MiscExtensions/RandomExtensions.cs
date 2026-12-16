@@ -1,5 +1,7 @@
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 
 namespace cis_580_game;
@@ -50,6 +52,26 @@ public static class RandomExtensions
         }
 
         /// <summary>
+        /// Gets a ring of points with a minimum linear spacing between points
+        /// </summary>
+        /// <param name="radius">Ring radius</param>
+        /// <param name="minLinearSpacing">Minimum linear space between points</param>
+        /// <param name="maxPoints">Maximum number of points to generate</param>
+        /// <returns></returns>
+        public IEnumerable<Vector2> NextSpacedRing(float radius, float minLinearSpacing, int maxPoints = int.MaxValue)
+        {
+            float minAngle = 0.5f*MathF.Asin(0.5f*minLinearSpacing/radius);
+            int numPoints = Math.Min((int)MathF.Floor(MathHelper.TwoPi / (2f*minAngle)), maxPoints);
+            float remainingAngle = MathHelper.TwoPi - (float)numPoints * minAngle;
+            List<float> angles = [];
+            for (int i = 0; i < numPoints; i++) angles.Add(random.NextSingle(0, remainingAngle));
+            angles.Sort();
+            float initialAngle = random.NextAngle();
+            for (int i = 0; i < numPoints; i++) angles[i] += initialAngle + i*minAngle;
+            return angles.Select(a => Vector2.FromPolar(radius, a));
+        }
+
+        /// <summary>
         /// Returns a position inside the bounds, with uniform distribution
         /// </summary>
         /// <param name="bounds">Bounds the position must fall in</param>
@@ -92,6 +114,17 @@ public static class RandomExtensions
         public bool Chance(float probability)
         {
             return random.NextSingle() < probability;
+        }
+
+        /// <summary>
+        /// Picks a random value from an enum, weighted equally.
+        /// </summary>
+        /// <typeparam name="T">Enum type to use</typeparam>
+        /// <returns>A random value from the enum.</returns>
+        public T PickFromEnum<T>() where T : struct, Enum
+        {
+            T[] values = Enum.GetValues<T>();
+            return values[random.Next(values.Length)];
         }
     }
 }

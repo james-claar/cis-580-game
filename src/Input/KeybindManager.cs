@@ -131,10 +131,6 @@ public class KeybindManager
             Keys.Space,
             Buttons.RightTrigger
         );
-        this[KeybindNames.GameplayFireSecondaryWeapon].AddTriggerButtons(
-            MouseButtons.RightButton,
-            Buttons.RightStick
-        );
         this[KeybindNames.GameplayInteract].AddTriggerButtons(
             MouseButtons.RightButton,
             Keys.E,
@@ -143,12 +139,6 @@ public class KeybindManager
         this[KeybindNames.GameplayOpenInventory].AddTriggerButtons(
             Keys.Tab,
             Buttons.LeftShoulder
-        );
-        this[KeybindNames.SaveGame].AddTriggerButtons(
-            Keys.I
-        );
-        this[KeybindNames.LoadGame].AddTriggerButtons(
-            Keys.O
         );
     }
 

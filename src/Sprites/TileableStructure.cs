@@ -18,7 +18,14 @@ public abstract class TileableStructure : Sprite
 {
     public (int, int) WorldTileIndex;
 
-    public override IShape Hitbox => new Circle(new Vector2(TileableStructureManager.TileSize*WorldTileIndex.Item1, TileableStructureManager.TileSize*WorldTileIndex.Item2), 0.5f*TileableStructureManager.TileSize);
+    protected Circle _hitbox = new(Vector2.NaN, 0.5f*TileableStructureManager.TileSize);
+
+    public override IShape Hitbox => _hitbox;
+
+    public override void Initialize(Resources resources)
+    {
+        base.Initialize(resources);
+    }
 
     public Dictionary<Direction, bool> NeighborDirections = new()
     {
@@ -29,6 +36,13 @@ public abstract class TileableStructure : Sprite
     };
 
     public int NumNeighbors => (NeighborDirections[Direction.Right] ? 1 : 0) + (NeighborDirections[Direction.Up] ? 1 : 0) + (NeighborDirections[Direction.Left] ? 1 : 0) + (NeighborDirections[Direction.Down] ? 1 : 0);
+
+    public override void Update(GameTime gt)
+    {
+        base.Update(gt);
+
+        _hitbox.Center = Position;
+    }
 
     public virtual void UpdateTileInfo()
     {

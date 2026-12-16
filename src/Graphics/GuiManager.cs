@@ -12,12 +12,16 @@ public class GuiManager
 {
     private Resources _resources;
     private MainMenuScreen _mainMenuScreen;
+    private DeathScreen _deathScreen;
+    private WinScreen _winScreen;
 
     public GuiManager(Resources resources)
     {
         _resources = resources;
 
         _mainMenuScreen = new(resources);
+        _deathScreen = new(resources);
+        _winScreen = new(resources);
     }
 
     /// <summary>
@@ -27,6 +31,8 @@ public class GuiManager
     public void LoadContent(ContentManager content)
     {
         _mainMenuScreen.LoadContent(content);
+        _deathScreen.LoadContent(content);
+        _winScreen.LoadContent(content);
     }
 
     /// <summary>
@@ -36,6 +42,8 @@ public class GuiManager
     public void Update(GameTime gt)
     {
         if (_resources.CurrentGameState == GameState.TitleScreen) _mainMenuScreen.Update(gt);
+        if (_resources.CurrentGameState == GameState.Playing && _resources.PlayerShip.Dead) _deathScreen.Update(gt);
+        if (_resources.CurrentGameState == GameState.Win) _winScreen.Update(gt);
     }
 
     /// <summary>
@@ -46,5 +54,7 @@ public class GuiManager
     public void Draw(GameTime gt, SpriteBatch sb)
     {
         if (_resources.CurrentGameState == GameState.TitleScreen) _mainMenuScreen.Draw(gt, sb);
+        if (_resources.CurrentGameState == GameState.Playing && _resources.PlayerShip.Dead) _deathScreen.Draw(gt, sb);
+        if (_resources.CurrentGameState == GameState.Win) _winScreen.Draw(gt, sb);
     }
 }

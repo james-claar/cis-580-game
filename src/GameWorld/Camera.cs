@@ -164,6 +164,8 @@ public class Camera
         _inverseTransformationMatrix = Matrix.Invert(_transformationMatrix);
     }
 
+    public bool IsGameWorldPosOnScreen(Vector2 pos) => VirtualScreen.Rectangle.Contains(GetVirtualPos(pos));
+
     public void Update(GameTime gt)
     {
         

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -10,6 +11,9 @@ public class MainGame : Game
     private Resources _resources;
     private GuiManager _guiManager;
     private MusicManager _musicManager;
+    private List<Vector2> _starPositions = [];
+
+    public int RemainingStructures = int.MaxValue;
 
     public MainGame()
     {
@@ -31,6 +35,17 @@ public class MainGame : Game
     {
         _guiManager = new(_resources);
         _musicManager = new(_resources);
+
+        // Generate stars
+
+        int spacing = 200;
+        for (int i = -(int)_resources.WorldBorderRadius; i < _resources.WorldBorderRadius; i += spacing)
+        {
+            for (int j = -(int)_resources.WorldBorderRadius; j < _resources.WorldBorderRadius; j += spacing)
+            {
+                _starPositions.Add(new((float)i + _resources.RNG.NextSingle()*spacing, (float)j + _resources.RNG.NextSingle()*spacing));
+            }
+        }
 
         base.Initialize();
     }
@@ -57,9 +72,14 @@ public class MainGame : Game
             Exit();
         }
 
+        RemainingStructures = _resources.TileableStructureManager.NumCores();
+
+        if (_resources.CurrentGameState == GameState.Playing && RemainingStructures == 0) _resources.CurrentGameState = GameState.Win;
+
         _resources.Update(gameTime);
         _resources.Input.Update(gameTime);
         _guiManager.Update(gameTime);
+
 
         base.Update(gameTime);
     }
@@ -88,40 +108,35 @@ public class MainGame : Game
         _resources.Input.UpdateMousePosition();
 
 
-        // Gameplay layer
+        // Gameplay layer: background
+        _resources.GameplayRenderer.Begin(SpriteSortMode.Deferred, samplerState: SamplerState.LinearWrap, transformMatrix: _resources.Camera.TransformationMatrix, rasterizerState: RasterizerState.CullClockwise, blendState: BlendState.AlphaBlend);
+        if (_resources.CurrentGameState == GameState.Playing)
+        {
+            int radius = 4;
+            foreach (Vector2 starPosition in _starPositions)
+            {
+                float twinkleBrightness = _resources.RNG.NextSingle(0.7f, 1f);
+                _resources.GameplayRenderer.DrawFilledRectangle(new RectangleF(starPosition.X-(radius-1),starPosition.Y-(radius-1),2*(radius-1)+1,2*(radius-1)+1), Color.White * twinkleBrightness, Layers.GameplayStructures);
+            }
+        }
+
+        _resources.GameplayRenderer.End();
+
+        // Gameplay layer: foreground
         _resources.GameplayRenderer.Begin(SpriteSortMode.Deferred, samplerState: SamplerState.PointClamp, transformMatrix: _resources.Camera.TransformationMatrix, rasterizerState: RasterizerState.CullClockwise, blendState: BlendState.AlphaBlend);
 
         if (_resources.CurrentGameState == GameState.Playing)
         {
-            // Debug: Render origin
-            _resources.GameplayRenderer.DrawFilledRectangle(new Rectangle(-10,-5,60,10), Color.Red, Layers.ForcedFront);
-            _resources.GameplayRenderer.DrawFilledRectangle(new Rectangle(-5,-10,10,60), Color.White, Layers.ForcedFront);
-            int spacing = 200;
-            int count = 100;
-            int radius = 3;
-            for (int i = -count; i < count; i++)
-            {
-                for (int j = -count; j < count; j++)
-                {
-                    _resources.GameplayRenderer.DrawFilledRectangle(new Rectangle(i*spacing-(radius-1),j*spacing-(radius-1),2*(radius-1)+1,2*(radius-1)+1), Color.LightGray, Layers.GameplayStructures);
-                }
-            }
-
             // Debug: Render mouse cursor
             RectangleF mouseCursor = new(_resources.Input.GameWorldMousePosition.X - 10f, _resources.Input.GameWorldMousePosition.Y - 10f, 20f, 20f);
             _resources.GameplayRenderer.DrawFilledRectangle(mouseCursor, Color.Yellow, _resources.Camera.Angle, Vector2.Zero, Layers.ForcedFront);
 
             _resources.SpritePool.Draw(gameTime, _resources.GameplayRenderer);
 
-            // Debug: Render hitboxes
-            if (_resources.Input.CurrentPressedButtons.Contains(Keys.H)) foreach (ISprite sprite in _resources.SpritePool.AllSprites)
-            {
-                _resources.GameplayRenderer.DrawFilledRectangle(sprite.Hitbox.AABB, Color.Yellow, 0f, Vector2.Zero, Layers.ForcedFront);
-            }
+            _resources.Explosions.Draw(gameTime, _resources.GameplayRenderer);
         }
 
         _resources.GameplayRenderer.End();
-
 
         // GUI layer
         _resources.GuiRenderer.Begin(SpriteSortMode.BackToFront, samplerState: SamplerState.PointClamp, transformMatrix: _resources.VirtualScreen.TransformationMatrix);
@@ -130,9 +145,13 @@ public class MainGame : Game
 
         if (_resources.CurrentGameState == GameState.Playing)
         {
-            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "WASD/Arrows to move", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 0f, 1000f, 100f), Alignment.Default, 0f);
-            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Scroll Wheel to zoom", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 100f, 1000f, 100f), Alignment.Default, 0f);
-            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Left click to shoot", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 200f, 1000f, 100f), Alignment.Default, 0f);
+            _resources.SpritePool.DrawHealthBars(gameTime, _resources.GuiRenderer);
+
+            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "WASD/Arrows to move", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(15f, 0f, 1000f, 100f), Alignment.Default, 0f);
+            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Scroll Wheel to zoom", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(15f, 100f, 1000f, 100f), Alignment.Default, 0f);
+            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Left click to shoot", Color.CornflowerBlue, 1f, SpriteEffects.None, Layers.ForcedFront, new(15f, 200f, 1000f, 100f), Alignment.Default, 0f);
+            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Objective: Destroy all enemy structures.", Color.White, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 0f, VirtualScreen.Width - 15f, 100f), new Alignment(HorizontalAlignment.Right), 0f);
+            _resources.GuiRenderer.DrawStringInBoxVirtualScreen(_resources.ArialFont, "Remaining Structures: " + RemainingStructures, Color.White, 1f, SpriteEffects.None, Layers.ForcedFront, new(0f, 100f, VirtualScreen.Width - 15f, 100f), new Alignment(HorizontalAlignment.Right), 0f);
         }
 
         _resources.GuiRenderer.End();

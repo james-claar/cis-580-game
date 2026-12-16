@@ -31,3 +31,17 @@ Ground Shaker Assets
 - Author: zintoki on itch.io
 - Link: https://zintoki.itch.io/ground-shaker
 - License http://creativecommons.org/publicdomain/zero/1.0
+
+Cog Wheels - Gears
+- Author: Karsiori Studio on itch.io
+- Link: https://karsiori.itch.io/free-pixel-art-gear-wheels-pack-animated
+- License: https://creativecommons.org/publicdomain/zero/1.0/
+
+Arrow
+- Author: Ali Mattar on itch.io
+- Link: https://mattar-productions.itch.io/arrow-pixel-art
+- License: (informal on link page) "free for use even commercially, credits not required but I would appreciate it."
+
+Particles
+- Author: Microsoft
+- License: Microsoft Permissive License (https://github.com/CartBlanche/MonoGame-Samples)

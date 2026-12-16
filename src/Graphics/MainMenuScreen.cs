@@ -161,6 +161,8 @@ public class MainMenuScreen
     public void HandlePlayButtonClick(object sender, EventArgs e)
     {
         _resources.CurrentGameState = GameState.Playing;
+
+        _resources.ResetGame();
     }
 
     public void HandleContinueButtonClick(object sender, EventArgs e)

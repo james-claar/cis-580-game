@@ -47,10 +47,9 @@ public class Turret : Wall
         base.Initialize(resources);
 
         int tilemapIndex = MathHelper.Clamp(GunUpgradeLevel - 1, 0, 3);
-        Tilemap gunTilemap = Team == Team.Enemy ? _resources.EnemyGunTurretTilemaps[tilemapIndex] : _resources.PlayerGunTurretTilemaps[tilemapIndex];
+        Tilemap gunTilemap = Team == Team.Enemy ? (AimBot ? _resources.EnemyAimbotGunTurretTilemaps[tilemapIndex] : _resources.EnemyGunTurretTilemaps[tilemapIndex]) : _resources.PlayerGunTurretTilemaps[tilemapIndex];
         GunTile = new(_resources, gunTilemap, [false], [BulletAnimationLength]);
         IsTower = true;
-        AimBot = GunUpgradeLevel > 2;
     }
 
     public override void Update(GameTime gt)
@@ -102,7 +101,7 @@ public class Turret : Wall
 
             // Fire at target
             if (
-                gt.TotalGameTime > LastFiredTimestamp + ShootCooldown
+                gt.TotalGameTime > LastFiredTimestamp + (AimBot ? 2 * ShootCooldown : ShootCooldown)
                 && distanceSquared < BulletRange*BulletRange
                 && MathF.Abs(Vector2.NormalizeAngle(Angle - angleToTargetPos, true)) <= 1e-9f
             )

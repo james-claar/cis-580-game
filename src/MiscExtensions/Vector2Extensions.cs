@@ -9,9 +9,19 @@ public static class Vector2Extensions
 {
     private static readonly Vector2 invalidVector = new Vector2(float.NaN, float.NaN);
 
+    private static readonly Vector2 halfVector = new Vector2(0.5f, 0.5f);
+
     extension (Vector2 source)
     {
+        /// <summary>
+        /// Is (NaN, NaN)
+        /// </summary>
         public static Vector2 NaN => invalidVector;
+
+        /// <summary>
+        /// Is (0.5f, 0.5f)
+        /// </summary>
+        public static Vector2 Half => halfVector;
 
         public RectangleF AABB => new(source.X, source.Y, 0f, 0f);
 

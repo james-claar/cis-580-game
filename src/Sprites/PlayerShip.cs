@@ -22,6 +22,7 @@ public class PlayerShip : Sprite
     private readonly TimeSpan _weaponAnimationLength = new(0,0,0,0,150);
     private readonly TimeSpan _engineIdleAnimationLength = new(0,0,0,0,100);
     private readonly TimeSpan _engineBurstAnimationLength = new(0,0,0,0,250);
+    private readonly TimeSpan _arrowFlashAnimationLength = new(0,0,0,1,0);
 
     /// <summary>
     /// The texture's angle relative to facing direction
@@ -45,6 +46,10 @@ public class PlayerShip : Sprite
     private int _engineIndex;
     private AnimatedTile _weaponTile;
     private AnimatedTile _engineEffectsTile;
+
+    private AnimatedTile _arrowTile;
+
+    private Vector2 _nearestEnemyPosition = Vector2.NaN;
 
     private bool _currentMovementInput = false;
 
@@ -76,6 +81,7 @@ public class PlayerShip : Sprite
         _engineIndex = 0;
         _weaponTile = new(_resources, _resources.MainShipWeaponTilemaps[0], [false], [_weaponAnimationLength]);
         _engineEffectsTile = new(_resources, _resources.MainShipEngineEffectTilemaps[_engineIndex], [false, true], [_engineBurstAnimationLength, _engineIdleAnimationLength]);
+        _arrowTile = new(_resources, _resources.ArrowTilemap, [true], [_arrowFlashAnimationLength]);
     }
 
     public void HandleKeybind_GameplayFirePrimaryWeapon(object sender, KeybindEventArgs e)
@@ -118,7 +124,14 @@ public class PlayerShip : Sprite
     {
         if (!_isInitialized) return;
         if (_resources.CurrentGameState != GameState.Playing) return;
+        if (Dead)
+        {
+            CanBeDamaged = false;
+            return;
+        }
         if (gt.TotalGameTime < _resources.LastGameStateChangeTimestamp + new TimeSpan(0,0,1)) return;
+
+        _arrowTile.Play(0, gt);
 
         float dt = (float)gt.ElapsedGameTime.TotalSeconds;
         Vector2 direction = Vector2.Rotate(Vector2.UnitX, Angle);
@@ -187,12 +200,30 @@ public class PlayerShip : Sprite
         // Handle physics
         base.Update(gt);
         Velocity = Velocity.GetRotatedOntoLine(Angle);
+
+        // Locate nearest enemy structure
+        _nearestEnemyPosition = Vector2.NaN;
+        float nearestEnemyDistanceSquared = float.MaxValue;
+        foreach (ISprite sprite in _resources.SpritePool.AllSprites)
+        {
+            if (sprite.Team != Team.Enemy) continue;
+            if (sprite is TileableStructure structure)
+            {
+                float distanceSquared = (structure.Position - Position).LengthSquared();
+                if (distanceSquared < nearestEnemyDistanceSquared)
+                {
+                    _nearestEnemyPosition = structure.Position;
+                    nearestEnemyDistanceSquared = distanceSquared;
+                }
+            }
+        }
     }
 
     public override void Draw(GameTime gt, SpriteBatch sb)
     {
         if (!_isInitialized) return;
         if (_resources.CurrentGameState != GameState.Playing) return;
+        if (Dead) return;
 
         // Update base tile based on health
         if      (HealthPercentage <= 75f) _baseTile = _resources.MainShipBase[1];
@@ -210,5 +241,13 @@ public class PlayerShip : Sprite
         if (whiteFlashOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_resources.MainShipEngines.Texture), Position, _resources.MainShipEngines[_engineIndex], Color.White * whiteFlashOpacity, Angle + TextureAngleOffset, _resources.MainShipEngines.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
         sb.Draw(_resources.MainShipBase.Texture, Position, _baseTile, Color.White, Angle + TextureAngleOffset, _resources.MainShipBase.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
         if (whiteFlashOpacity > 0f) sb.Draw(_resources.GetWhiteTexture(_resources.MainShipBase.Texture), Position, _baseTile, Color.White * whiteFlashOpacity, Angle + TextureAngleOffset, _resources.MainShipBase.TileOrigin, TextureSizeMultiplier*Vector2.One, SpriteEffects.None, Layers.GameplayShips);
+
+        // Draw arrow to nearest offscreen enemy
+        if (_nearestEnemyPosition != Vector2.NaN && !_resources.Camera.IsGameWorldPosOnScreen(_nearestEnemyPosition))
+        {
+            float arrowAngle = Position.AnglePointingAt(_nearestEnemyPosition);
+            Vector2 arrowPos = Position + Vector2.FromPolar(500f / _resources.Camera.Zoom, arrowAngle);
+            _arrowTile.Draw(sb, gt, arrowPos, Color.Red * 0.75f, arrowAngle + MathHelper.Pi, 1f / _resources.Camera.Zoom, SpriteEffects.None, Layers.GameplayShips);
+        }
     }
 }

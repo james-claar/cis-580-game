@@ -33,7 +33,7 @@ public abstract class Sprite : ISprite
     /// <summary>
     /// Position of this sprite
     /// </summary>
-    public virtual Vector2 Position {get; set;} = Vector2.Zero;
+    public virtual Vector2 Position {get; set;} = Vector2.NaN;
 
     /// <summary>
     /// Velocity of this sprite
@@ -272,6 +272,7 @@ public abstract class Sprite : ISprite
     public virtual void Initialize(Resources resources)
     {
         _resources = resources;
+        Heal();
         _isInitialized = true;
     }
 
@@ -289,7 +290,38 @@ public abstract class Sprite : ISprite
     public virtual void Draw(GameTime gt, SpriteBatch sb)
     {
         if (!_isInitialized) return;
-        throw new NotImplementedException();
+    }
+
+    public virtual void DrawHealthBar(GameTime gt, SpriteBatch sb)
+    {
+        if (!_isInitialized) return;
+
+        if (Health >= MaxHealth || Health <= 0) return;
+
+        float verticalOffset = _resources.Camera.Zoom * 150f;
+        float width = _resources.Camera.Zoom * 300f * MaxHealth/50f;
+        float height = _resources.Camera.Zoom * 50f;
+        float border = _resources.Camera.Zoom * 3f;
+
+        Vector2 virtualScreenPosition = _resources.Camera.GetVirtualPos(Position) - verticalOffset*Vector2.UnitY;
+
+        RectangleF borderRect = new(
+            virtualScreenPosition.X - 0.5f*width - border,
+            virtualScreenPosition.Y - 0.5f*height - border,
+            width + 2f*border,
+            height + 2f*border
+        );
+        RectangleF barRect = new(
+            virtualScreenPosition.X - 0.5f*width,
+            virtualScreenPosition.Y - 0.5f*height,
+            width * 0.01f * HealthPercentage,
+            height
+        );
+        Color borderColor = Color.LightGray;
+        Color barColor = Color.Green;
+
+        sb.Draw(_resources.BlankTexture, borderRect, null, borderColor, 0f, Vector2.Zero, SpriteEffects.None, Layers.GuiObjectsBackground);
+        sb.Draw(_resources.BlankTexture, barRect   , null, barColor,    0f, Vector2.Zero, SpriteEffects.None, Layers.GuiObjectsForeground);
     }
 
     bool ISprite.IsInitialized => _isInitialized;

@@ -118,6 +118,13 @@ public class SpritePool
         }
     }
 
+    public void Clear()
+    {
+        SpritesPendingRemoval.Clear();
+        ProjectilePool.Clear();
+        NonProjectilePool.Clear();
+    }
+
     /// <summary>
     /// Checks all sprites for collisions. Currently only handles collisions between projectiles and non-projectiles.
     /// </summary>
@@ -126,28 +133,46 @@ public class SpritePool
     {
         TimeSpan timestamp = gt.TotalGameTime;
         List<ISprite> AllSpritesList = [..AllSprites];
-        HashSet<int> destroyedProjectileIndices = [];
+        //HashSet<int> destroyedProjectileIndices = [];
         foreach ((int, int) possibleCollision in CollisionHelper.FastAABBPreCheck([..AllSpritesList.Select(s => s.Hitbox.AABB)]))
         {
             // if (destroyedProjectileIndices.Contains(possibleCollision.Item1) || destroyedProjectileIndices.Contains(possibleCollision.Item2)) return;
 
+            // Handle projectile-sprite collisions
             ISprite sprite1 = AllSpritesList[possibleCollision.Item1];
             ISprite sprite2 = AllSpritesList[possibleCollision.Item2];
             if (sprite1.Team == sprite2.Team) continue;
             bool p1 = sprite1 is Projectile;
             bool p2 = sprite2 is Projectile;
-            if (p1 == p2) continue;
-
-            Projectile p = p1 ? (Projectile)sprite1 : (Projectile)sprite2;
-            ISprite other = p1 ? sprite2 : sprite1;
-
-            destroyedProjectileIndices.Add(p1 ? possibleCollision.Item1 : possibleCollision.Item2);
-
-            if (CollisionHelper.Collides(p.Hitbox, other.Hitbox))
+            if (p1 && p2) continue;
+            if (p1 != p2)
             {
-                other.Damage(p.ProjectileDamage, timestamp);
-                Remove(p);
-                RemoveQueued();
+                Projectile p = p1 ? (Projectile)sprite1 : (Projectile)sprite2;
+                ISprite other = p1 ? sprite2 : sprite1;
+
+                //destroyedProjectileIndices.Add(p1 ? possibleCollision.Item1 : possibleCollision.Item2);
+
+                if (CollisionHelper.Collides(p.Hitbox, other.Hitbox))
+                {
+                    other.Damage(p.ProjectileDamage, timestamp);
+                    Remove(p);
+                    RemoveQueued();
+                }
+            }
+
+            // Handle ship-structure collisions
+            bool s1 = sprite1 is PlayerShip;
+            bool s2 = sprite2 is PlayerShip;
+            bool t1 = sprite1 is TileableStructure;
+            bool t2 = sprite2 is TileableStructure;
+            if (!(s1 && t2 || s2 && t1)) continue;
+
+            PlayerShip ship = s1 ? (PlayerShip)sprite1 : (PlayerShip)sprite2;
+            TileableStructure structure = t1 ? (TileableStructure)sprite1 : (TileableStructure)sprite2;
+
+            if (CollisionHelper.Collides(ship.Hitbox, structure.Hitbox))
+            {
+                ship.Velocity = Vector2.FromPolar(ship.Velocity.Length(), (ship.Position - structure.Position).Angle);
             }
         }
     }
@@ -156,7 +181,7 @@ public class SpritePool
     {
         foreach (ISprite sprite in AllSprites)
         {
-            if (sprite.Position.LengthSquared() >= _resources.WorldBorderRadiusSquared)
+            if (MathF.Max(MathF.Abs(sprite.Position.X), MathF.Abs(sprite.Position.Y)) >= _resources.WorldBorderRadius)
             {
                 bool processSprite = true;
                 switch(sprite.WorldBorderBehavior)
@@ -188,11 +213,17 @@ public class SpritePool
         foreach (ISprite sprite in AllSprites) sprite.Draw(gt, sb);
     }
 
+    public void DrawHealthBars(GameTime gt, SpriteBatch sb)
+    {
+        foreach (ISprite sprite in AllSprites) sprite.DrawHealthBar(gt, sb);
+    }
+
     public void HandleEvent_SpriteDeath(object sender, EventArgs e)
     {
         if (sender is ISprite sprite)
         {
             QueueRemove(sprite);
+            _resources.Explosions.PlaceExplosion(sprite.Position);
         }
     }
 }
